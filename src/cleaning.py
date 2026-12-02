@@ -30,7 +30,7 @@ Q_VARS = ['ai_heard', 'ai_cncexc']
 COUNTRY_SUFFIX = {'South Korea': 'skorea', 'South Africa': 'safrica'}
 ATTITUDE_VARS = ['intthreat_misinfo', 'intthreat_climatechange', 'intthreat_econcondition',
                  'intthreat_disease', 'intthreat_terrorism', 'trust_people',
-                 'econ_sit', 'satisfied_democracy']
+                 'econ_sit', 'satisfied_democracy', 'polsys_satisfied']
 
 
 def report(name: str, before: int, after: int) -> None:
