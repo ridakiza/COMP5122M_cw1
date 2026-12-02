@@ -85,7 +85,7 @@ def missing_codes(meta: object, col: str) -> set[float]:
 
 def selected_columns(df: pd.DataFrame) -> list[str]:
     exact = ['id', 'country', 'weight', 'ai_heard', 'ai_cncexc',
-             'age', 'age_australia', 'gender', 'gender_australia', 'internetfreq']
+             'age', 'age_australia', 'gender', 'gender_australia', 'internetfreq', 'religion_combined', 'religion_import']
     extras = sorted(c for c in df.columns if c.startswith(('aireg_', 'd_age_', 'd_educ_')))
     keep = [*exact, *extras]
     not_found = [col for col in keep if col not in df.columns]
@@ -216,6 +216,53 @@ def compatible_band(label: str) -> str | None:
             return band
     return None
 
+def clean_religion(clean: pd.DataFrame, raw: pd.DataFrame,
+                   meta: object, log: list[dict]) -> None:
+    christian_code = 1
+    christ_denom_col = 'religion_christian'
+    christ_denom_map = {1: 'Catholic Christian', 2: 'Protestant Christian', 3: 'Orthodox Christian'}
+
+    none_code = 7
+    none_denom_col = 'religion_none'
+    none_denom_map = {1: 'Atheist', 2: 'Agnostic', 3: 'Nothing in particular'}
+
+    israel_code = 18
+    jewish_code = 3
+    israel_jewish_denom_col = 'religion_israel_jewish'
+    israel_jewish_denom_map = {1: 'Jewish Haredi', 2: 'Jewish Dati', 3: 'Jewish Masorti', 4: 'Jewish Hiloni'}
+
+    col = 'religion_combined'
+    labels = codes(meta, col)
+    numeric = as_num(raw[col])
+    missing = missing_codes(meta, col)
+    clean[col] = numeric.mask(numeric.isin(missing))
+
+    # name for every code, straight from the SAV labels
+    name = clean[col].map(labels)
+
+    # for Christians only, take the name from the other column instead
+    is_christian = clean[col] == christian_code
+    denom = as_num(raw[christ_denom_col]).map(christ_denom_map)        # unmapped codes -> NaN
+    name = name.where(~is_christian, denom.fillna('Christian Other'))
+
+    # for None only, take the name from the other column instead
+    is_none = clean[col] == none_code
+    denom = as_num(raw[none_denom_col]).map(none_denom_map)        # unmapped codes -> NaN
+    name = name.where(~is_none, denom.fillna('None Other'))
+
+    # for Israeli Jewish only, take the name from the other column instead
+    is_israel_jewish = (clean[col] == jewish_code) & (clean['country'] == israel_code)
+    denom = as_num(raw[israel_jewish_denom_col]).map(israel_jewish_denom_map)        # unmapped codes -> NaN
+    name = name.where(~is_israel_jewish, denom.fillna('Jewish'))
+
+    clean['religion_name'] = name
+    report('religion_name', int(numeric.notna().sum()), int(name.notna().sum()))
+    log.append(dict(issue='religion_name: Christians split by denomination',
+                    people_affected=int(is_christian.sum() + is_none.sum() + is_israel_jewish.sum()),
+                    action=f'Christian code {christian_code} -> Catholic/Orthodox/Protestant via {christ_denom_col} \
+                                None code {none_code} -> Atheist/Agnostic/Nothing in particular via {none_denom_col} \
+                                Jewish code {jewish_code} and Israel code {israel_code} -> Haredi/Dati/Masorti/Hiloni via {christ_denom_col}',
+                    effect=str(name.value_counts(dropna=False).to_dict())))
 
 def clean_age(clean: pd.DataFrame, raw: pd.DataFrame,
               meta: object, names: dict[int, str], log: list[dict]) -> None:
@@ -334,6 +381,7 @@ def do_clean(raw: pd.DataFrame, meta: object,
     assert as_num(clean.internetfreq).eq(6).sum() == as_num(raw.internetfreq).eq(6).sum()
     clean_age(clean, raw, meta, names, log)
     clean_gender(clean, raw, meta, log)
+    clean_religion(clean, raw, meta, log)
     return clean
 
 
