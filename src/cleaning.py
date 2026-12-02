@@ -86,7 +86,7 @@ def missing_codes(meta: object, col: str) -> set[float]:
 def selected_columns(df: pd.DataFrame) -> list[str]:
     exact = ['id', 'country', 'weight', 'ai_heard', 'ai_cncexc',
              'age', 'age_australia', 'gender', 'gender_australia', 'internetfreq', 'religion_combined', 'religion_import']
-    extras = sorted(c for c in df.columns if c.startswith(('aireg_', 'd_age_', 'd_educ_')))
+    extras = sorted(c for c in df.columns if c.startswith(('aireg_', 'd_age_', 'd_educ_', 'd_income')))
     keep = [*exact, *extras]
     not_found = [col for col in keep if col not in df.columns]
     if not_found:
@@ -215,6 +215,21 @@ def compatible_band(label: str) -> str | None:
         if low >= a and high <= b:
             return band
     return None
+
+
+def clean_income(clean: pd.DataFrame, raw: pd.DataFrame, log: list[dict]) -> None:
+    income_cols = sorted(c for c in clean.columns if c.startswith('d_income'))
+    for col in income_cols:
+        numeric = as_num(raw[col])
+        bad = numeric.isin([98, 99])
+        n = int(bad.sum())
+        clean[col] = numeric.mask(bad)
+        report(col, int(numeric.notna().sum()), int(clean[col].notna().sum()))
+        if n:
+            log.append(dict(issue=f'{col}: refused/DK codes', people_affected=n,
+                            action='Set codes 98 and 99 to NaN',
+                            effect=f'{int(clean[col].notna().sum())} valid responses retained'))
+
 
 def clean_religion(clean: pd.DataFrame, raw: pd.DataFrame,
                    meta: object, log: list[dict]) -> None:
@@ -382,6 +397,7 @@ def do_clean(raw: pd.DataFrame, meta: object,
     clean_age(clean, raw, meta, names, log)
     clean_gender(clean, raw, meta, log)
     clean_religion(clean, raw, meta, log)
+    clean_income(clean, raw, log)
     return clean
 
 
