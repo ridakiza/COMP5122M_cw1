@@ -162,9 +162,15 @@ def classify_income(row):
         return "Higher"
     return np.nan
 
+
 # for this script to work u need the cleaned file in this directory
-df = pd.read_csv("pew_clean_p2.csv") 
- 
+df = pd.read_csv("pew_clean_p2_final.csv") 
+ # ---------------------------------------------------------------
+# Satisfaction: democracy (Q2A), or political system (Q2B, Form 2)
+# if the democracy question wasn't asked. Same 1-4 scale in both.
+# ---------------------------------------------------------------
+df["satisfied_by_democracy"] = df["satisfied_democracy"].fillna(df["polsys_satisfied"])
+
 df["edu_level"] = df.apply(classify_education, axis=1)
 df["edu_level"] = df.apply(adjust_germany_vocational, axis=1)
 df["income_level"] = df.apply(classify_income, axis=1)
