@@ -28,6 +28,9 @@ N_EXPECTED = 28_333
 BANDS = ['18–29', '30–49', '50–64', '65+']
 Q_VARS = ['ai_heard', 'ai_cncexc']
 COUNTRY_SUFFIX = {'South Korea': 'skorea', 'South Africa': 'safrica'}
+ATTITUDE_VARS = ['intthreat_misinfo', 'intthreat_climatechange', 'intthreat_econcondition',
+                 'intthreat_disease', 'intthreat_terrorism', 'trust_people',
+                 'econ_sit', 'satisfied_democracy']
 
 
 def report(name: str, before: int, after: int) -> None:
@@ -85,7 +88,7 @@ def missing_codes(meta: object, col: str) -> set[float]:
 
 def selected_columns(df: pd.DataFrame) -> list[str]:
     exact = ['id', 'country', 'weight', 'ai_heard', 'ai_cncexc',
-             'age', 'age_australia', 'gender', 'gender_australia', 'internetfreq', 'religion_combined', 'religion_import']
+             'age', 'age_australia', 'gender', 'gender_australia', 'internetfreq', 'religion_combined', 'religion_import', *ATTITUDE_VARS]
     extras = sorted(c for c in df.columns if c.startswith(('aireg_', 'd_age_', 'd_educ_', 'd_income')))
     keep = [*exact, *extras]
     not_found = [col for col in keep if col not in df.columns]
@@ -383,7 +386,7 @@ def do_clean(raw: pd.DataFrame, meta: object,
     names = country_names(meta)
     clean['country_name'] = as_num(clean.country).map(names)
     clean['weight'] = as_num(clean.weight)
-    for col in [*Q_VARS, *sorted(c for c in clean if c.startswith('aireg_')), 'internetfreq']:
+    for col in [*Q_VARS, *ATTITUDE_VARS, *sorted(c for c in clean if c.startswith('aireg_')), 'internetfreq']:
         n = recode_missing(clean, meta, col)
         log.append(dict(issue=f'{col}: DK/refusal codes', people_affected=n,
                         action='Set labelled missing codes to NaN (Q32 not sure is kept)',
@@ -405,7 +408,7 @@ def check_clean(clean: pd.DataFrame, raw: pd.DataFrame, meta: object) -> None:
     print('\n=== D. POST-CLEAN ASSERTIONS ===')
     assert len(clean) == len(raw) == N_EXPECTED
     assert clean.id.is_unique
-    for col in Q_VARS + ['internetfreq', 'age', *[c for c in clean if c.startswith('aireg_')]]:
+    for col in Q_VARS + ATTITUDE_VARS + ['internetfreq', 'age', *[c for c in clean if c.startswith('aireg_')]]:
         invalid = missing_codes(meta, col)
         assert not as_num(clean[col]).isin(invalid).any(), f'Uncleaned missing values in {col}'
     assert clean.loc[clean.age.notna(), 'age_band'].notna().all()
